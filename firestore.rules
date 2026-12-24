@@ -1,0 +1,353 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'parthnandyalkar2006@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isWorkerAccount() {
+      return isVerified() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'worker';
+    }
+
+    function isValidPriority(p) {
+      return p in ['Low', 'Medium', 'High', 'Critical'];
+    }
+
+    function isValidStatus(s) {
+      return s in ['Submitted', 'Verified', 'Assigned', 'In Progress', 'Resolved', 'Closed'];
+    }
+
+    function isValidCategory(c) {
+      return c in [
+        'Household Garbage',
+        'Plastic Waste',
+        'Construction Waste',
+        'Overflowing Bins',
+        'Roadside Dumping',
+        'Drainage Waste'
+      ];
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && isValidId(data.uid) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+        (!('area' in data) || (data.area is string && data.area.size() <= 80)) &&
+        data.role in ['citizen', 'admin', 'worker'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.workerId is string && isValidId(data.workerId) &&
+        (!('userId' in data) || (data.userId is string && data.userId.size() <= 128)) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 24 &&
+        data.locality is string && data.locality.size() <= 80 &&
+        data.availability in ['Available', 'On Duty', 'Off Duty'] &&
+        data.activeTasks is int && data.activeTasks >= 0 && data.activeTasks <= 500 &&
+        (!('completedTasks' in data) || (data.completedTasks is int && data.completedTasks >= 0 && data.completedTasks <= 10000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return data.complaintId is string && isValidId(data.complaintId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.citizenName is string && data.citizenName.size() >= 1 && data.citizenName.size() <= 120 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1500 &&
+        isValidCategory(data.category) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 200000)) &&
+        (!('afterCleaningImageUrl' in data) || (data.afterCleaningImageUrl is string && data.afterCleaningImageUrl.size() <= 200000)) &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.address is string && data.address.size() <= 280 &&
+        data.locality is string && data.locality.size() <= 80 &&
+        isValidPriority(data.priority) &&
+        isValidStatus(data.status) &&
+        (!('assignedWorkerId' in data) || (data.assignedWorkerId is string && data.assignedWorkerId.size() <= 64)) &&
+        (!('assignedWorkerUserId' in data) || (data.assignedWorkerUserId is string && data.assignedWorkerUserId.size() <= 128)) &&
+        (!('assignedWorkerName' in data) || (data.assignedWorkerName is string && data.assignedWorkerName.size() <= 120)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+        (!('aiSummary' in data) || (data.aiSummary is string && data.aiSummary.size() <= 600)) &&
+        (!('completionRemarks' in data) || (data.completionRemarks is string && data.completionRemarks.size() <= 600)) &&
+        (!('citizenFeedback' in data) || (data.citizenFeedback is string && data.citizenFeedback.size() <= 600)) &&
+        (!('citizenRating' in data) || (data.citizenRating is int && data.citizenRating >= 1 && data.citizenRating <= 5)) &&
+        (!('isSample' in data) || data.isSample is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('resolvedAt' in data) || data.resolvedAt is timestamp);
+    }
+
+    function isValidPublicReport(data) {
+      return data.complaintId is string && isValidId(data.complaintId) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.locality is string && data.locality.size() <= 80 &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 280)) &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        isValidPriority(data.priority) &&
+        isValidStatus(data.status) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 200000)) &&
+        (!('afterCleaningImageUrl' in data) || (data.afterCleaningImageUrl is string && data.afterCleaningImageUrl.size() <= 200000)) &&
+        (!('isSample' in data) || data.isSample is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHistory(data) {
+      return data.historyId is string && isValidId(data.historyId) &&
+        data.complaintId is string && isValidId(data.complaintId) &&
+        data.previousStatus is string && data.previousStatus.size() <= 40 &&
+        data.newStatus is string && data.newStatus.size() <= 40 &&
+        data.updatedBy is string && data.updatedBy.size() <= 120 &&
+        data.updatedByRole in ['citizen', 'admin', 'worker', 'system'] &&
+        (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 600)) &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.notificationId is string && isValidId(data.notificationId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.complaintId is string && isValidId(data.complaintId) &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection: /admins/{userId} ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isValidAdminRecord(incoming()) &&
+        incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        ((isOwner(userId) && isBootstrappedAdmin()) || isAdmin());
+      allow update, delete: if false;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isOwner(userId) && isValidUser(incoming()) &&
+        incoming().keys().hasAll(['uid', 'fullName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'area', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'citizen' || (incoming().role == 'admin' && isBootstrappedAdmin()));
+      allow update: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'area', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'area', 'role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- Collection: /workers/{workerId} ---
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(workerId) && isAdmin() && isValidWorker(incoming()) &&
+        incoming().keys().hasAll(['workerId', 'name', 'phone', 'locality', 'availability', 'activeTasks', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['workerId', 'userId', 'name', 'phone', 'locality', 'availability', 'activeTasks', 'completedTasks', 'createdAt', 'updatedAt']) &&
+        incoming().workerId == workerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(workerId) && isAdmin() && isValidWorker(incoming()) &&
+        incoming().workerId == existing().workerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'name', 'phone', 'locality', 'availability', 'activeTasks', 'completedTasks', 'updatedAt']);
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    // --- Collection: /complaints/{complaintId} ---
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && isSignedIn() && (
+        isAdmin() ||
+        existing().userId == request.auth.uid ||
+        existing().assignedWorkerUserId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.assignedWorkerUserId == request.auth.uid
+      );
+      allow create: if isValidId(complaintId) && isVerified() && isValidComplaint(incoming()) &&
+        incoming().keys().hasAll([
+          'complaintId', 'userId', 'citizenName', 'title', 'description',
+          'category', 'latitude', 'longitude', 'address', 'locality',
+          'priority', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'complaintId', 'userId', 'citizenName', 'title', 'description',
+          'category', 'imageUrl', 'afterCleaningImageUrl', 'latitude', 'longitude',
+          'address', 'locality', 'priority', 'status', 'assignedWorkerId',
+          'assignedWorkerUserId', 'assignedWorkerName', 'department', 'aiSummary',
+          'completionRemarks', 'citizenFeedback', 'citizenRating', 'isSample',
+          'createdAt', 'updatedAt', 'resolvedAt'
+        ]) &&
+        incoming().complaintId == complaintId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().userId == request.auth.uid && incoming().status == 'Submitted') ||
+          isAdmin()
+        );
+      allow update: if isValidId(complaintId) && isVerified() && isValidComplaint(incoming()) &&
+        incoming().complaintId == existing().complaintId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'priority', 'assignedWorkerId', 'assignedWorkerUserId',
+              'assignedWorkerName', 'department', 'completionRemarks', 'updatedAt', 'resolvedAt'
+            ])) ||
+          (existing().assignedWorkerUserId == request.auth.uid &&
+            existing().status in ['Assigned', 'In Progress'] &&
+            incoming().status in ['In Progress', 'Resolved'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'afterCleaningImageUrl', 'completionRemarks', 'updatedAt', 'resolvedAt'
+            ])) ||
+          (existing().userId == request.auth.uid &&
+            existing().status in ['Resolved', 'Closed'] &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'citizenFeedback', 'citizenRating', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(complaintId) && isAdmin();
+    }
+
+    // --- Collection: /publicReports/{complaintId} (De-identified, ZERO PII) ---
+    match /publicReports/{complaintId} {
+      allow get: if isValidId(complaintId);
+      allow list: if resource.data.status in ['Submitted', 'Verified', 'Assigned', 'In Progress', 'Resolved', 'Closed'];
+      allow create: if isValidId(complaintId) && isVerified() && isValidPublicReport(incoming()) &&
+        incoming().keys().hasAll([
+          'complaintId', 'title', 'category', 'locality', 'latitude',
+          'longitude', 'priority', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'complaintId', 'title', 'category', 'locality', 'address',
+          'latitude', 'longitude', 'priority', 'status', 'department',
+          'imageUrl', 'afterCleaningImageUrl', 'isSample', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().complaintId == complaintId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'Submitted' && existsAfter(/databases/$(database)/documents/complaints/$(complaintId))) ||
+          isAdmin()
+        );
+      allow update: if isValidId(complaintId) && isVerified() && isValidPublicReport(incoming()) &&
+        incoming().complaintId == existing().complaintId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isWorkerAccount() &&
+            incoming().status in ['In Progress', 'Resolved'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'afterCleaningImageUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(complaintId) && isAdmin();
+    }
+
+    // --- Collection: /complaintHistory/{historyId} ---
+    match /complaintHistory/{historyId} {
+      allow get: if isValidId(historyId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.complaintId is string;
+      allow create: if isValidId(historyId) && isVerified() && isValidHistory(incoming()) &&
+        incoming().keys().hasAll(['historyId', 'complaintId', 'previousStatus', 'newStatus', 'updatedBy', 'updatedByRole', 'timestamp']) &&
+        incoming().keys().hasOnly(['historyId', 'complaintId', 'previousStatus', 'newStatus', 'updatedBy', 'updatedByRole', 'remarks', 'timestamp']) &&
+        incoming().historyId == historyId &&
+        incoming().timestamp == request.time &&
+        existsAfter(/databases/$(database)/documents/complaints/$(incoming().complaintId)) &&
+        (
+          isAdmin() ||
+          (incoming().updatedByRole == 'citizen' && incoming().newStatus == 'Submitted') ||
+          (incoming().updatedByRole == 'worker' && isWorkerAccount() && incoming().newStatus in ['In Progress', 'Resolved'])
+        );
+      allow update: if false;
+      allow delete: if isValidId(historyId) && isAdmin();
+    }
+
+    // --- Collection: /notifications/{notificationId} ---
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isValidId(notificationId) && isVerified() && isAdmin() && isValidNotification(incoming()) &&
+        incoming().keys().hasAll(['notificationId', 'userId', 'complaintId', 'message', 'isRead', 'createdAt']) &&
+        incoming().keys().hasOnly(['notificationId', 'userId', 'complaintId', 'message', 'isRead', 'createdAt']) &&
+        incoming().notificationId == notificationId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) &&
+        incoming().notificationId == existing().notificationId &&
+        incoming().userId == existing().userId &&
+        incoming().complaintId == existing().complaintId &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        existing().userId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(notificationId) && (isAdmin() || existing().userId == request.auth.uid);
+    }
+  }
+}

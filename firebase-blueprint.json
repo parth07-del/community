@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account profile for citizens, sanitation workers, and municipal admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "area": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["citizen", "admin", "worker"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted authorization marker granting municipal administrator privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Sanitation worker profile managed by municipal administrators.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "availability": { "type": "string", "enum": ["Available", "On Duty", "Off Duty"] },
+        "activeTasks": { "type": "integer" },
+        "completedTasks": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "name", "phone", "locality", "availability", "activeTasks", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Sanitation complaint reported by a citizen and managed through resolution.",
+      "type": "object",
+      "properties": {
+        "complaintId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "citizenName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Household Garbage",
+            "Plastic Waste",
+            "Construction Waste",
+            "Overflowing Bins",
+            "Roadside Dumping",
+            "Drainage Waste"
+          ]
+        },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "afterCleaningImageUrl": { "type": "string", "maxLength": 200000 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "address": { "type": "string", "maxLength": 280 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "status": {
+          "type": "string",
+          "enum": ["Submitted", "Verified", "Assigned", "In Progress", "Resolved", "Closed"]
+        },
+        "assignedWorkerId": { "type": "string", "maxLength": 64 },
+        "assignedWorkerUserId": { "type": "string", "maxLength": 128 },
+        "assignedWorkerName": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 120 },
+        "aiSummary": { "type": "string", "maxLength": 600 },
+        "completionRemarks": { "type": "string", "maxLength": 600 },
+        "citizenFeedback": { "type": "string", "maxLength": 600 },
+        "citizenRating": { "type": "integer" },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "complaintId",
+        "userId",
+        "citizenName",
+        "title",
+        "description",
+        "category",
+        "latitude",
+        "longitude",
+        "address",
+        "locality",
+        "priority",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicReport": {
+      "title": "PublicReport",
+      "description": "De-identified public complaint projection displayed on the interactive map and public tracker (no PII).",
+      "type": "object",
+      "properties": {
+        "complaintId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 280 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "status": {
+          "type": "string",
+          "enum": ["Submitted", "Verified", "Assigned", "In Progress", "Resolved", "Closed"]
+        },
+        "department": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "afterCleaningImageUrl": { "type": "string", "maxLength": 200000 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "complaintId",
+        "title",
+        "category",
+        "locality",
+        "latitude",
+        "longitude",
+        "priority",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ComplaintHistory": {
+      "title": "ComplaintHistory",
+      "description": "Audit trail entry recorded on every status change for a complaint.",
+      "type": "object",
+      "properties": {
+        "historyId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "complaintId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "previousStatus": { "type": "string", "maxLength": 40 },
+        "newStatus": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedByRole": { "type": "string", "enum": ["citizen", "admin", "worker", "system"] },
+        "remarks": { "type": "string", "maxLength": 600 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["historyId", "complaintId", "previousStatus", "newStatus", "updatedBy", "updatedByRole", "timestamp"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification sent to a citizen when their complaint status changes.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "complaintId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "message": { "type": "string", "maxLength": 400 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "complaintId", "message", "isRead", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profiles accessible only to the owning user and municipal admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator authorization markers."
+    },
+    "/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Sanitation workers managed by municipal admins."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Full sanitation complaints with role-scoped visibility."
+    },
+    "/publicReports/{complaintId}": {
+      "schema": { "$ref": "#/entities/PublicReport" },
+      "description": "De-identified public complaint projections for the interactive map and tracker."
+    },
+    "/complaintHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/ComplaintHistory" },
+      "description": "Immutable status transition audit log."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "In-app notifications belonging strictly to the target citizen."
+    }
+  }
+}
